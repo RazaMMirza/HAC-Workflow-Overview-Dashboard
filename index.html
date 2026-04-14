@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HelpAge Canada – 2026 Priorities Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #ffffff; --bg2: #f5f5f3; --bg3: #efefec;
+    --text: #1a1a18; --text2: #5f5e5a; --text3: #88877f;
+    --border: rgba(0,0,0,0.12); --border2: rgba(0,0,0,0.22);
+    --info-bg: #e6f1fb; --info: #185fa5;
+    --success-bg: #e1f5ee; --success: #0f6e56;
+    --warn-bg: #faeeda; --warn: #854f0b;
+    --danger-bg: #fcebeb; --danger: #a32d2d;
+    --radius: 8px; --radius-lg: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1e1e1c; --bg2: #2a2a27; --bg3: #333330;
+      --text: #e8e8e2; --text2: #b4b2a9; --text3: #88877f;
+      --border: rgba(255,255,255,0.1); --border2: rgba(255,255,255,0.2);
+      --info-bg: #0c447c; --info: #85b7eb;
+      --success-bg: #085041; --success: #5dcaa5;
+      --warn-bg: #633806; --warn: #ef9f27;
+      --danger-bg: #501313; --danger: #f09595;
+    }
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg3); color: var(--text); min-height: 100vh; }
+  .page { max-width: 1100px; margin: 0 auto; padding: 24px 20px; }
+
+  /* Setup banner */
+  #setup-banner { background: var(--warn-bg); border: 1px solid var(--warn); border-radius: var(--radius-lg); padding: 16px 20px; margin-bottom: 24px; }
+  #setup-banner h3 { font-size: 14px; font-weight: 500; color: var(--warn); margin-bottom: 8px; }
+  #setup-banner ol { font-size: 13px; color: var(--text2); padding-left: 18px; line-height: 1.8; }
+  #setup-banner code { background: var(--bg3); padding: 1px 6px; border-radius: 4px; font-family: monospace; font-size: 12px; color: var(--text); }
+  .url-row { display: flex; gap: 8px; margin-top: 12px; }
+  .url-row input { flex: 1; font-size: 13px; padding: 7px 10px; border-radius: var(--radius); border: 1px solid var(--border2); background: var(--bg); color: var(--text); }
+  .url-row button { font-size: 13px; padding: 7px 16px; border-radius: var(--radius); border: 1px solid var(--border2); background: var(--warn-bg); color: var(--warn); cursor: pointer; font-weight: 500; white-space: nowrap; }
+  .url-row button:hover { background: var(--warn); color: #fff; }
+
+  /* Header */
+  .header { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+  .header-left .eyebrow { font-size: 12px; color: var(--text3); margin-bottom: 2px; }
+  .header-left h1 { font-size: 22px; font-weight: 500; color: var(--text); }
+  .header-right { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .header-right select { font-size: 13px; padding: 6px 10px; border-radius: var(--radius); border: 1px solid var(--border2); background: var(--bg); color: var(--text); cursor: pointer; }
+  .refresh-btn { font-size: 13px; padding: 6px 12px; border-radius: var(--radius); border: 1px solid var(--border2); background: var(--bg); color: var(--text2); cursor: pointer; }
+  .refresh-btn:hover { background: var(--bg2); }
+
+  /* Metrics */
+  .metrics { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; margin-bottom: 20px; }
+  .metric { background: var(--bg2); border-radius: var(--radius); padding: 14px 16px; }
+  .metric .lbl { font-size: 12px; color: var(--text3); margin-bottom: 4px; }
+  .metric .num { font-size: 26px; font-weight: 500; }
+  .metric .sub { font-size: 11px; color: var(--text3); margin-top: 2px; }
+
+  /* Charts row */
+  .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  .card { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 16px; }
+  .card-title { font-size: 12px; font-weight: 500; color: var(--text3); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 14px; }
+  .chart-wrap { position: relative; width: 100%; }
+
+  /* Pillar bars */
+  .pbar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .pbar-name { font-size: 13px; color: var(--text); min-width: 160px; }
+  .pbar-track { flex: 1; background: var(--bg2); border-radius: 4px; height: 8px; overflow: hidden; }
+  .pbar-fill { height: 100%; border-radius: 4px; }
+  .pbar-count { font-size: 12px; color: var(--text3); min-width: 28px; text-align: right; }
+  .pbar-pct { font-size: 11px; color: var(--text3); margin-left: 168px; margin-bottom: 6px; }
+
+  /* Task table */
+  .table-card { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; margin-bottom: 20px; }
+  .table-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th { background: var(--bg2); padding: 8px 12px; text-align: left; font-size: 11px; font-weight: 500; color: var(--text3); text-transform: uppercase; letter-spacing: 0.04em; border-bottom: 0.5px solid var(--border); }
+  tbody tr { border-bottom: 0.5px solid var(--border); cursor: pointer; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--bg2); }
+  tbody td { padding: 9px 12px; vertical-align: middle; color: var(--text); line-height: 1.4; }
+  .done-row td { opacity: 0.5; }
+  .done-row .task-cell { text-decoration: line-through; }
+  .check { width: 18px; height: 18px; border-radius: 4px; border: 1.5px solid var(--border2); display: inline-flex; align-items: center; justify-content: center; transition: all 0.15s; flex-shrink: 0; }
+  .check.ticked { background: #1D9E75; border-color: #1D9E75; }
+  .check.ticked::after { content:''; width:10px; height:6px; border-left:2px solid #fff; border-bottom:2px solid #fff; transform:rotate(-45deg) translateY(-1px); display:block; }
+
+  /* Badges */
+  .badge { display: inline-block; font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
+  .b-canadian { background: #E1F5EE; color: #0f6e56; }
+  .b-international { background: #E6F1FB; color: #185fa5; }
+  .b-infrastructure { background: #FAEEDA; color: #854f0b; }
+  .b-overdue { background: var(--danger-bg); color: var(--danger); }
+  .b-upcoming { background: var(--warn-bg); color: var(--warn); }
+  .b-ongoing { background: var(--bg2); color: var(--text3); }
+  .b-done { background: var(--success-bg); color: var(--success); }
+  .b-owner { background: var(--info-bg); color: var(--info); }
+
+  /* Loading / error */
+  .state-msg { text-align: center; padding: 48px; color: var(--text3); font-size: 14px; }
+  .spinner { width: 28px; height: 28px; border: 3px solid var(--border); border-top-color: #378ADD; border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Progress bar overall */
+  .progress-bar { height: 6px; background: var(--bg3); border-radius: 3px; overflow: hidden; margin-top: 6px; }
+  .progress-fill { height: 100%; background: #1D9E75; border-radius: 3px; transition: width 0.4s; }
+
+  @media (max-width: 700px) {
+    .charts-row { grid-template-columns: 1fr; }
+    .metrics { grid-template-columns: repeat(2, 1fr); }
+    .pbar-name { min-width: 110px; }
+    .pbar-pct { margin-left: 118px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- Setup Banner -->
+  <div id="setup-banner">
+    <h3>⚙ Connect your Google Sheet — one-time setup</h3>
+    <ol>
+      <li>Import <code>HAC_2026_Activities.csv</code> into Google Sheets (File → Import)</li>
+      <li>Click <strong>Share</strong> → <em>Anyone with the link</em> → <strong>Viewer</strong></li>
+      <li>Copy the share URL and paste it below, then click <strong>Connect</strong></li>
+    </ol>
+    <div class="url-row">
+      <input type="text" id="sheetUrl" placeholder="https://docs.google.com/spreadsheets/d/YOUR_SHEET_ID/edit?usp=sharing" />
+      <button onclick="connectSheet()">Connect Sheet</button>
+    </div>
+    <div id="connect-status" style="font-size:12px;margin-top:8px;color:var(--text3)"></div>
+  </div>
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-left">
+      <div class="eyebrow">HelpAge Canada</div>
+      <h1>2026 Priorities &amp; Activities</h1>
+    </div>
+    <div class="header-right">
+      <select id="pillarFilter" onchange="renderAll()"><option value="">All pillars</option></select>
+      <select id="ownerFilter" onchange="renderAll()"><option value="">All owners</option></select>
+      <select id="statusFilter" onchange="renderAll()">
+        <option value="">All status</option>
+        <option value="overdue">Overdue</option>
+        <option value="upcoming">Due soon</option>
+        <option value="ongoing">Ongoing</option>
+        <option value="done">Completed</option>
+      </select>
+      <button class="refresh-btn" onclick="loadData()">↻ Refresh</button>
+    </div>
+  </div>
+
+  <!-- Metrics -->
+  <div class="metrics" id="metrics">
+    <div class="metric"><div class="lbl">Total activities</div><div class="num">—</div></div>
+    <div class="metric"><div class="lbl">Completed</div><div class="num">—</div></div>
+    <div class="metric"><div class="lbl">Overdue</div><div class="num">—</div></div>
+    <div class="metric"><div class="lbl">Due in 60 days</div><div class="num">—</div></div>
+  </div>
+
+  <!-- Charts -->
+  <div class="charts-row">
+    <div class="card">
+      <div class="card-title">Activities by pillar</div>
+      <div id="pillarBars"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Activities by owner</div>
+      <div class="chart-wrap" style="height:240px">
+        <canvas id="ownerChart" role="img" aria-label="Bar chart of activities by team owner">Activities by owner.</canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Task table -->
+  <div class="table-card">
+    <div class="table-header">
+      <span class="card-title" style="margin:0">All activities</span>
+      <span id="taskCount" style="font-size:12px;color:var(--text3)"></span>
+    </div>
+    <div id="tableBody">
+      <div class="state-msg"><div class="spinner"></div>Loading…</div>
+    </div>
+  </div>
+
+  <div style="font-size:11px;color:var(--text3);text-align:center;margin-top:8px">
+    Click any row to mark complete &nbsp;·&nbsp; Data pulled from Google Sheets &nbsp;·&nbsp; <span id="lastRefresh"></span>
+  </div>
+</div>
+
+<script>
+const TODAY = new Date('2026-04-14');
+const PILLAR_COLOR = {'Canadian Programs':'#1D9E75','International Programs':'#378ADD','Infrastructure & Capacity':'#BA7517'};
+const PILLAR_BG    = {'Canadian Programs':'#E1F5EE','International Programs':'#E6F1FB','Infrastructure & Capacity':'#FAEEDA'};
+const PILLAR_CLASS = {'Canadian Programs':'b-canadian','International Programs':'b-international','Infrastructure & Capacity':'b-infrastructure'};
+
+let allData = [];
+let completed = new Set(JSON.parse(localStorage.getItem('hac_done')||'[]'));
+let ownerChartInst = null;
+
+// ── Sheet connection ─────────────────────────────────────────────────────────
+function extractSheetId(url) {
+  const m = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+  return m ? m[1] : null;
+}
+
+function connectSheet() {
+  const url = document.getElementById('sheetUrl').value.trim();
+  const id = extractSheetId(url);
+  const st = document.getElementById('connect-status');
+  if (!id) { st.textContent = 'Could not find a Sheet ID in that URL — make sure you copied the full share link.'; st.style.color='var(--danger)'; return; }
+  localStorage.setItem('hac_sheet_id', id);
+  st.textContent = 'Sheet ID saved. Loading data…'; st.style.color='var(--success)';
+  loadData();
+}
+
+function getSheetId() { return localStorage.getItem('hac_sheet_id'); }
+
+// ── Data loading ─────────────────────────────────────────────────────────────
+async function loadData() {
+  const id = getSheetId();
+  if (!id) {
+    renderFallback();
+    return;
+  }
+  document.getElementById('tableBody').innerHTML = '<div class="state-msg"><div class="spinner"></div>Fetching from Google Sheets…</div>';
+  try {
+    const url = `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:json&sheet=Sheet1`;
+    const res = await fetch(url);
+    const text = await res.text();
+    const json = JSON.parse(text.replace(/^[^{]*/, '').replace(/[^}]*$/, ''));
+    const rows = json.table.rows;
+    allData = rows.slice(1).map(r => ({
+      pillar : r.c[0]?.v || '',
+      area   : r.c[1]?.v || '',
+      task   : r.c[2]?.v || '',
+      date   : r.c[3]?.v || '',
+      owner  : r.c[4]?.v || '',
+      exec   : r.c[5]?.v || '',
+    })).filter(r => r.task);
+    document.getElementById('lastRefresh').textContent = 'Last refreshed: ' + new Date().toLocaleTimeString();
+    document.getElementById('setup-banner').style.display = 'none';
+    populateFilters();
+    renderAll();
+  } catch(e) {
+    document.getElementById('tableBody').innerHTML = `<div class="state-msg">Could not load sheet. Make sure it is shared as <em>Anyone with the link – Viewer</em>.<br><small style="color:var(--danger)">${e.message}</small></div>`;
+  }
+}
+
+function renderFallback() {
+  // Use embedded data when no sheet connected yet
+  allData = EMBEDDED;
+  populateFilters();
+  renderAll();
+}
+
+// ── Date / status helpers ─────────────────────────────────────────────────────
+function parseDate(d) {
+  if (!d || d === 'TBA') return null;
+  const dl = d.toLowerCase();
+  if (dl.includes('ongoing') || dl.includes('fall') || dl.includes('annually')) return null;
+  const iso = d.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (iso) return new Date(iso[1]);
+  const months = {january:0,february:1,march:2,april:3,may:4,june:5,july:6,august:7,september:8,october:9,november:10,december:11};
+  for (const [k,v] of Object.entries(months)) if (dl.includes(k)) return new Date(2026, v, 1);
+  return null;
+}
+
+function getStatus(t) {
+  if (completed.has(t.task)) return 'done';
+  const dt = parseDate(t.date);
+  if (!dt) return 'ongoing';
+  if (dt < TODAY) return 'overdue';
+  if ((dt - TODAY) / 86400000 <= 60) return 'upcoming';
+  return 'ongoing';
+}
+
+// ── Filters ───────────────────────────────────────────────────────────────────
+function populateFilters() {
+  const pSel = document.getElementById('pillarFilter');
+  const oSel = document.getElementById('ownerFilter');
+  const pillars = [...new Set(allData.map(t => t.pillar))];
+  const owners  = [...new Set(allData.map(t => t.owner))].sort();
+  pSel.innerHTML = '<option value="">All pillars</option>' + pillars.map(p=>`<option value="${p}">${p}</option>`).join('');
+  oSel.innerHTML = '<option value="">All owners</option>'  + owners.map(o=>`<option value="${o}">${o}</option>`).join('');
+}
+
+function getFiltered() {
+  const pf = document.getElementById('pillarFilter').value;
+  const of = document.getElementById('ownerFilter').value;
+  const sf = document.getElementById('statusFilter').value;
+  return allData.filter(t => {
+    if (pf && t.pillar !== pf) return false;
+    if (of && t.owner  !== of) return false;
+    if (sf && getStatus(t) !== sf) return false;
+    return true;
+  });
+}
+
+// ── Render ────────────────────────────────────────────────────────────────────
+function renderAll() {
+  const data = getFiltered();
+  renderMetrics(data);
+  renderPillarBars(data);
+  renderOwnerChart(data);
+  renderTable(data);
+}
+
+function renderMetrics(data) {
+  const total    = data.length;
+  const done     = data.filter(t => completed.has(t.task)).length;
+  const overdue  = data.filter(t => getStatus(t) === 'overdue').length;
+  const upcoming = data.filter(t => getStatus(t) === 'upcoming').length;
+  const pct = total ? Math.round(done / total * 100) : 0;
+  document.getElementById('metrics').innerHTML = `
+    <div class="metric">
+      <div class="lbl">Total activities</div>
+      <div class="num">${total}</div>
+      <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+    </div>
+    <div class="metric">
+      <div class="lbl">Completed</div>
+      <div class="num" style="color:#1D9E75">${done}</div>
+      <div class="sub">${pct}% of total</div>
+    </div>
+    <div class="metric">
+      <div class="lbl">Overdue</div>
+      <div class="num" style="color:#E24B4A">${overdue}</div>
+    </div>
+    <div class="metric">
+      <div class="lbl">Due in 60 days</div>
+      <div class="num" style="color:#BA7517">${upcoming}</div>
+    </div>`;
+}
+
+function renderPillarBars(data) {
+  const pillars = [...new Set(allData.map(t => t.pillar))];
+  const max = Math.max(...pillars.map(p => allData.filter(t => t.pillar === p).length));
+  document.getElementById('pillarBars').innerHTML = pillars.map(p => {
+    const items = data.filter(t => t.pillar === p);
+    const n = items.length;
+    const d = items.filter(t => completed.has(t.task)).length;
+    const col = PILLAR_COLOR[p] || '#888';
+    const bw  = max ? Math.round(n / max * 100) : 0;
+    const pct = n ? Math.round(d / n * 100) : 0;
+    return `<div class="pbar-row">
+        <div class="pbar-name">${p}</div>
+        <div class="pbar-track"><div class="pbar-fill" style="width:${bw}%;background:${col}"></div></div>
+        <div class="pbar-count">${n}</div>
+      </div>
+      <div class="pbar-pct">${pct}% complete</div>`;
+  }).join('');
+}
+
+function renderOwnerChart(data) {
+  const counts = {};
+  data.forEach(t => { counts[t.owner] = (counts[t.owner] || 0) + 1; });
+  const entries = Object.entries(counts).sort((a,b) => b[1]-a[1]).slice(0,10);
+  if (ownerChartInst) { ownerChartInst.destroy(); ownerChartInst = null; }
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  ownerChartInst = new Chart(document.getElementById('ownerChart'), {
+    type: 'bar',
+    data: {
+      labels: entries.map(e=>e[0]),
+      datasets: [{ data: entries.map(e=>e[1]), backgroundColor: '#378ADD', borderRadius: 4, borderSkipped: false }]
+    },
+    options: {
+      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${c.raw} activities` } } },
+      scales: {
+        x: { grid: { color: dark?'rgba(255,255,255,0.07)':'rgba(0,0,0,0.06)' }, ticks: { color: dark?'#aaa':'#666', font:{size:11} } },
+        y: { grid: { display: false }, ticks: { color: dark?'#ccc':'#444', font:{size:12} } }
+      }
+    }
+  });
+}
+
+function renderTable(data) {
+  document.getElementById('taskCount').textContent = `${data.length} activities`;
+  if (!data.length) { document.getElementById('tableBody').innerHTML = '<div class="state-msg">No activities match the current filters.</div>'; return; }
+  const rows = data.map(t => {
+    const st = getStatus(t);
+    const isDone = st === 'done';
+    const stBadge = {
+      overdue:  `<span class="badge b-overdue">Overdue</span>`,
+      upcoming: `<span class="badge b-upcoming">Due soon</span>`,
+      ongoing:  `<span class="badge b-ongoing">Ongoing</span>`,
+      done:     `<span class="badge b-done">Done</span>`
+    }[st];
+    const pClass = PILLAR_CLASS[t.pillar] || '';
+    const dateDisp = t.date && t.date !== 'TBA' ? (t.date.length > 22 ? t.date.slice(0,22)+'…' : t.date) : '—';
+    return `<tr class="${isDone?'done-row':''}" onclick="toggle('${t.task.replace(/'/g,"\\'").replace(/"/g,'&quot;')}')">
+      <td style="width:28px"><div class="check${isDone?' ticked':''}"></div></td>
+      <td class="task-cell"><strong style="font-weight:500">${t.area}</strong>: ${t.task}</td>
+      <td><span class="badge ${pClass}">${t.pillar}</span></td>
+      <td><span class="badge b-owner">${t.owner}</span></td>
+      <td style="color:var(--text2);white-space:nowrap">${dateDisp}</td>
+      <td>${stBadge}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('tableBody').innerHTML = `<table>
+    <thead><tr><th></th><th>Activity</th><th>Pillar</th><th>Owner</th><th>Date</th><th>Status</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+}
+
+function toggle(task) {
+  if (completed.has(task)) completed.delete(task); else completed.add(task);
+  localStorage.setItem('hac_done', JSON.stringify([...completed]));
+  renderAll();
+}
+
+// ── Embedded fallback data ────────────────────────────────────────────────────
+const EMBEDDED = [
+  {pillar:"Canadian Programs",area:"Loneliness",task:"1. Develop Belonging Coalition",date:"2026-05-01",owner:"Zannat",exec:"Kahir"},
+  {pillar:"Canadian Programs",area:"Loneliness",task:"2. Age Better Grants – identify fundees, projects and convening of grantees",date:"April 2026 - annually",owner:"Alexis",exec:"Zannat"},
+  {pillar:"Canadian Programs",area:"Loneliness",task:"3. Launch Belonging Hub",date:"2026-04-01",owner:"Zannat",exec:"Kahir"},
+  {pillar:"Canadian Programs",area:"Loneliness",task:"4. Develop Belonging Barometer and set 2026 baselines",date:"2027-03-01",owner:"Fellows",exec:"Zannat"},
+  {pillar:"Canadian Programs",area:"Loneliness",task:"5. Create 2 policy recommendations on addressing loneliness",date:"2027-03-01",owner:"Fellows",exec:"Zannat"},
+  {pillar:"Canadian Programs",area:"Loneliness",task:"6. Communications, education and knowledge mobilization regarding loneliness",date:"July 2026 - annually",owner:"Alexis",exec:"Zannat"},
+  {pillar:"Canadian Programs",area:"Disability",task:"1. Validate Ageing Across Abilities Concept",date:"2026-06-01",owner:"Zannat",exec:"Kahir"},
+  {pillar:"Canadian Programs",area:"Disability",task:"2. Establish Ageing Across Abilities coalition",date:"Fall 2026",owner:"Rose",exec:"Zannat"},
+  {pillar:"Canadian Programs",area:"Disability",task:"3. Create Ageing Across Abilities Secretariat (with funding)",date:"2027-01-01",owner:"Rose",exec:"Zannat"},
+  {pillar:"Canadian Programs",area:"CBSS",task:"1. Phase 1 deliverables: JEDI strategy, KPIs and Policy Paper",date:"2026-06-01",owner:"Lead CBSS",exec:"Zannat"},
+  {pillar:"Canadian Programs",area:"CBSS",task:"2. Host 2026 Summit on Ageing",date:"2026-06-01",owner:"Lindsay",exec:"Zannat"},
+  {pillar:"Canadian Programs",area:"CBSS",task:"3. Appoint ongoing Leadership Council",date:"2026-06-01",owner:"Lead CBSS",exec:"Zannat"},
+  {pillar:"Canadian Programs",area:"CBSS",task:"4. Monthly CBSS LC Meetings",date:"Ongoing",owner:"Lead CBSS",exec:"Zannat"},
+  {pillar:"Canadian Programs",area:"CBSS",task:"5. Create, Validate & execute CBSS Strategic Plan",date:"February 2026 ongoing",owner:"Lead CBSS",exec:"Zannat"},
+  {pillar:"Canadian Programs",area:"CBSS",task:"6. Establish CBSS Registry",date:"Fall 2026",owner:"Dan",exec:"Zannat"},
+  {pillar:"Canadian Programs",area:"CBSS",task:"7. Landmark study: Business case for investment in the CBSS Sector",date:"2027-03-01",owner:"Zannat",exec:"Kahir"},
+  {pillar:"Canadian Programs",area:"Grandconnect",task:"1. Finalize MOU with HAI",date:"2026-02-01",owner:"Zannat",exec:"Kahir"},
+  {pillar:"Canadian Programs",area:"Grandconnect",task:"2. Disperse deferred revenue to network partners via HAI",date:"2026-03-01",owner:"Zannat",exec:"Kahir"},
+  {pillar:"Canadian Programs",area:"Grandconnect",task:"4. Actively pursue donors, including via a diaspora strategy",date:"April 2026 ongoing",owner:"Shelina",exec:"Kahir"},
+  {pillar:"Canadian Programs",area:"Grandconnect",task:"5. Year one learnings",date:"2027-03-01",owner:"Zannat & Shelina",exec:"Kahir"},
+  {pillar:"International Programs",area:"Development & Humanitarian",task:"1. Pursue and confirm Ukraine project extension",date:"2026-03-01",owner:"Zannat",exec:"Kahir"},
+  {pillar:"International Programs",area:"Development & Humanitarian",task:"2. Finalize Connected Communities multi-lateral proposal",date:"2026-03-01",owner:"Safiya",exec:"Kahir"},
+  {pillar:"International Programs",area:"Development & Humanitarian",task:"3. Take Connected Communities to tender (GAC, AKA & other donors)",date:"March to June 2026",owner:"Safiya",exec:"Kahir"},
+  {pillar:"International Programs",area:"Convening",task:"1. Attend 2-3 HRC meetings re: Convention on Rights of Older Persons",date:"February & October 2026",owner:"Margaret",exec:"Kahir"},
+  {pillar:"International Programs",area:"Convening",task:"2. Side event at High-Level Political Forum and IDOP",date:"2026-07-01",owner:"Margaret",exec:"Kahir"},
+  {pillar:"International Programs",area:"Convening",task:"3. 3rd World Congress on Age Friendly",date:"2026-06-01",owner:"Margaret",exec:"Kahir"},
+  {pillar:"International Programs",area:"Convening",task:"4. Asia Pacific Conference on Ageing",date:"2026-10-01",owner:"Kahir",exec:"Kahir"},
+  {pillar:"International Programs",area:"Convening",task:"5. Two expert roundtables",date:"TBA",owner:"Kahir",exec:"Kahir"},
+  {pillar:"Infrastructure & Capacity",area:"Projects",task:"1. Dementia Friendly Airports Deliverables",date:"Ongoing",owner:"Dan",exec:"Raza"},
+  {pillar:"Infrastructure & Capacity",area:"Projects",task:"2. Mensheds Deliverables",date:"Ongoing",owner:"Amanda",exec:"Raza"},
+  {pillar:"Infrastructure & Capacity",area:"Projects",task:"3. Age Friendly Cities & Communities",date:"Ongoing",owner:"Raza",exec:"Kahir"},
+  {pillar:"Infrastructure & Capacity",area:"Projects",task:"4. Systems Partner Mapping",date:"Ongoing",owner:"Lead (New Role)",exec:"Zannat / Kahir"},
+  {pillar:"Infrastructure & Capacity",area:"Projects",task:"5. Organizational GR / policy / advocacy strategy and implementation",date:"April 2026 ongoing",owner:"Lead (New Role)",exec:"Zannat / Kahir"},
+  {pillar:"Infrastructure & Capacity",area:"Projects",task:"6. WAGE",date:"Ongoing until June 2027",owner:"Rose",exec:"Raza"},
+  {pillar:"Infrastructure & Capacity",area:"Projects",task:"7. Canadian Coalition on Ageing",date:"May 2026 ongoing",owner:"Lead (New Role)",exec:"Kahir"},
+  {pillar:"Infrastructure & Capacity",area:"Operations",task:"1. CIHR & Research engagement",date:"Ongoing",owner:"Raza",exec:"Kahir"},
+  {pillar:"Infrastructure & Capacity",area:"Operations",task:"2. Organizational Policy Cycle: review, updating, development",date:"Ongoing",owner:"Raza",exec:"Kahir"},
+  {pillar:"Infrastructure & Capacity",area:"Operations",task:"3. Strengthening financial systems",date:"Ongoing",owner:"Randall",exec:"Raza"},
+  {pillar:"Infrastructure & Capacity",area:"Operations",task:"4. People & culture initiatives and Workflow management",date:"Ongoing",owner:"Raza",exec:"Kahir"},
+  {pillar:"Infrastructure & Capacity",area:"Operations",task:"5. IT, systems & Shared drive management",date:"Ongoing",owner:"Raza",exec:"Kahir"},
+  {pillar:"Infrastructure & Capacity",area:"Fundraising",task:"1. Develop and Activate legacy giving program",date:"April 2026 Ongoing",owner:"Shelina",exec:"Kahir"},
+  {pillar:"Infrastructure & Capacity",area:"Fundraising",task:"2. Develop and Activate a funding diaspora strategy",date:"April 2026 Ongoing",owner:"Shelina",exec:"Kahir"},
+  {pillar:"Infrastructure & Capacity",area:"Fundraising",task:"3. Complete funding packages for 5 additional partners",date:"2026-03-01",owner:"Alexis",exec:"Shelina"},
+  {pillar:"Infrastructure & Capacity",area:"Fundraising",task:"4. Manage ongoing funding pipeline",date:"Ongoing",owner:"Alexis",exec:"Shelina"},
+  {pillar:"Infrastructure & Capacity",area:"Fundraising",task:"5. Prospect funding – identifying & applying potential funding sources",date:"Ongoing",owner:"Alexis",exec:"Shelina"},
+];
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+if (getSheetId()) {
+  document.getElementById('setup-banner').style.display = 'none';
+  loadData();
+} else {
+  renderFallback();
+}
+</script>
+</body>
+</html>
